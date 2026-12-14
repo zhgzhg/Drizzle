@@ -1,6 +1,6 @@
 /**
  * Slightly modified, the original is obtained from:
- * https://raw.githubusercontent.com/antlr/grammars-v4/753536777d827ccc0c9b108531ea67375c2039ac/cpp/CPP14Lexer.g4
+ * https://raw.githubusercontent.com/antlr/grammars-v4/962e91ce6ca365b7e1417d8b55de8e78e1895c0e/cpp/CPP14Lexer.g4
  */
 
 lexer grammar CPP14Lexer;
