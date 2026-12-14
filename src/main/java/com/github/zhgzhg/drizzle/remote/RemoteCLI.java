@@ -45,6 +45,7 @@ public final class RemoteCLI {
     // options that only some commands take
     private static final Map<String, List<String>> OPTION_COMMANDS = new LinkedHashMap<>();
     static {
+        OPTION_COMMANDS.put("--export", Collections.singletonList(RemoteProtocol.CMD_COMPILE));
         OPTION_COMMANDS.put("--port", Arrays.asList(RemoteProtocol.CMD_UPLOAD, RemoteProtocol.CMD_SERIAL_OPEN));
         OPTION_COMMANDS.put("--programmer", Collections.singletonList(RemoteProtocol.CMD_UPLOAD));
         OPTION_COMMANDS.put("--baud", Collections.singletonList(RemoteProtocol.CMD_SERIAL_OPEN));
@@ -77,7 +78,7 @@ public final class RemoteCLI {
                 + "\t%1$s --remote status [--sketch <path>] [--instance <id>]%n"
                 + "\t%1$s --remote open --sketch <path> [--instance <id>]%n"
                 + "\t%1$s --remote apply-markers --sketch <path>%n"
-                + "\t%1$s --remote compile --sketch <path> [--verbose]%n"
+                + "\t%1$s --remote compile --sketch <path> [--export] [--verbose]%n"
                 + "\t%1$s --remote upload --sketch <path> [--port <address>] [--programmer <id>] [--verbose]%n"
                 + "\t%1$s --remote autogen-markers --sketch <path> [--mode board|all]%n"
                 + "\t%1$s --remote list-fqbns [--sketch <path> | --instance <id>]%n"
@@ -227,6 +228,7 @@ public final class RemoteCLI {
         Map<String, String> args = new LinkedHashMap<>();
         if (sketch != null) args.put(RemoteProtocol.ARG_SKETCH, sketch.getPath());
         if (options.verbose) args.put(RemoteProtocol.ARG_VERBOSE, "true");
+        if (options.export) args.put(RemoteProtocol.ARG_EXPORT, "true");
         if (options.mode != null) args.put(RemoteProtocol.ARG_MODE, options.mode);
         if (options.port != null) args.put(RemoteProtocol.ARG_PORT, options.port);
         if (options.programmer != null) args.put(RemoteProtocol.ARG_PROGRAMMER, options.programmer);
@@ -440,6 +442,7 @@ public final class RemoteCLI {
         String maxLines;
         long timeoutSeconds = DEFAULT_TIMEOUT_SECONDS;
         boolean verbose;
+        boolean export;
         boolean noWait;
         boolean wait;
         boolean progress;
@@ -495,6 +498,7 @@ public final class RemoteCLI {
                         }
                         break;
                     case "--verbose": o.verbose = true; break;
+                    case "--export": o.export = true; break;
                     case "--no-wait": o.noWait = true; break;
                     case "--wait": o.wait = true; break;
                     case "--progress": o.progress = true; break;

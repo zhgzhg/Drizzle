@@ -31,6 +31,7 @@ public final class RemoteProtocol {
 
     public static final String ARG_SKETCH = "sketch";
     public static final String ARG_VERBOSE = "verbose";
+    public static final String ARG_EXPORT = "export";
     public static final String ARG_MODE = "mode";
     public static final String ARG_PORT = "port";
     public static final String ARG_PROGRAMMER = "programmer";

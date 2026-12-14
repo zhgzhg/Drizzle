@@ -33,6 +33,12 @@ Always pass the absolute path of the sketch folder (or its main `.ino` file).
 4. `drizzle --remote compile --sketch <path>` compiles exactly like the IDE's Verify button, including
    `@Preferences`. On failure, `result.diagnostics` lists `file`, `line`, `column`, `severity` and `message`.
    Fix the code and compile again. Add `--verbose` only when the full compiler command lines are needed.
+   Add `--export` only when the user wants the compiled binaries (`.hex`, `.bin`, ...): like the IDE's
+   Sketch > Export compiled Binary, it also writes them into the sketch folder, and `result.exported` lists the
+   paths of the files it added or changed. Some platforms add more files in a subfolder (recent esp32 cores:
+   `build/<fqbn>/`, including a `.merged.bin` to flash at offset 0); files rewritten unchanged on a later export,
+   such as `partitions.csv`, aren't listed again. It fails when nothing gets exported (the board's platform may not
+   support it) and for read-only sketches, such as the IDE's examples.
 
 Other commands:
 

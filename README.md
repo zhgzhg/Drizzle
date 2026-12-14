@@ -393,6 +393,7 @@ drizzle --remote list                                   # running IDEs and their
 drizzle --remote open --sketch ~/Arduino/blink
 drizzle --remote apply-markers --sketch ~/Arduino/blink
 drizzle --remote compile --sketch ~/Arduino/blink       # errors come back as file/line/column/message
+drizzle --remote compile --sketch ~/Arduino/blink --export   # also saves the binaries into the sketch folder
 drizzle --remote list-ports                             # what Tools > Port offers, with USB ids and recognised boards
 drizzle --remote upload --sketch ~/Arduino/blink --port COM5
 drizzle --remote serial-open --baud 115200              # Tools > Serial Monitor
@@ -408,6 +409,12 @@ first. Only one command runs at a time. `apply-markers`, `compile`, `upload` and
 with Drizzle actions started in the IDE, __Verify__ or __Upload__: whichever starts second is refused as busy. A
 remote command that hangs (e.g. on a stalled download) can be stopped from the IDE via
 __Tools → Drizzle → Cancel Remote Command__.
+
+`compile --export` works like __Sketch → Export compiled Binary__: the IDE also copies the compiled binaries into the
+sketch folder (some platforms, like esp32, add more in a subfolder), and the result lists the files it added or
+changed; files a later export rewrites unchanged aren't listed again. It fails when nothing gets exported, e.g.
+because the board's platform doesn't support exporting, and, as in the IDE, for read-only sketches such as the
+bundled examples.
 
 `upload` selects the port given with `--port` as __Tools → Port__ would, and pauses an open Serial Monitor or Plotter
 during the upload, as the __Upload__ button does. With `--programmer <id>` (see `list-programmers`) it works like

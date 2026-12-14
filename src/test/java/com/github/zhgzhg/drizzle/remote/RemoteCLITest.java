@@ -239,7 +239,23 @@ class RemoteCLITest {
         assertEquals("compile", lastOutput.get("command"));
         assertEquals("compile started\ncompile finished\n", lastOutput.get("log"));
         assertEquals("true", handlers.get(1).lastArgs.get(RemoteProtocol.ARG_VERBOSE));
+        assertFalse(handlers.get(1).lastArgs.containsKey(RemoteProtocol.ARG_EXPORT));
         assertTrue(lastErr.contains("started as job"), lastErr);
+    }
+
+    @Test
+    void exportsOnlyWithCompile() throws Exception {
+        startInstance(1, blink);
+
+        assertEquals(RemoteCLI.EXIT_OK, cli("compile", "--sketch", blink.getPath(), "--export"));
+        assertEquals("compile", lastOutput.get("command"));
+        assertEquals("true", handlers.get(0).lastArgs.get(RemoteProtocol.ARG_EXPORT));
+        assertFalse(handlers.get(0).lastArgs.containsKey(RemoteProtocol.ARG_VERBOSE));
+
+        assertEquals(RemoteCLI.EXIT_USAGE, cli("upload", "--sketch", blink.getPath(), "--export"));
+        assertTrue(String.valueOf(outputMap("error").get("message")).contains("--export is only for compile"),
+                String.valueOf(lastOutput));
+        assertEquals(RemoteCLI.EXIT_USAGE, cli("autogen-markers", "--sketch", blink.getPath(), "--export"));
     }
 
     @Test

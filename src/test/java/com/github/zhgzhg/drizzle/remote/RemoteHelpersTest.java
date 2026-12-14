@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -145,5 +147,40 @@ class RemoteHelpersTest {
     void escapesNonAsciiCharactersInJson() {
         assertEquals("{\"a\":\"\\u0431 \\u00e9 \\u20ac\"}", RemoteCLI.asciiOnly("{\"a\":\"б é €\"}"));
         assertEquals("{\"a\":\"plain\"}", RemoteCLI.asciiOnly("{\"a\":\"plain\"}"));
+    }
+
+    @Test
+    void tellsWhichFilesAppearedOrChangedInAFolder() throws Exception {
+        Path sketch = Files.createDirectories(tmp.resolve("blink"));
+        Path ino = Files.write(sketch.resolve("blink.ino"), "void setup() {}".getBytes(StandardCharsets.US_ASCII));
+        Path oldHex = Files.write(sketch.resolve("blink.ino.standard.hex"), ":00".getBytes(StandardCharsets.US_ASCII));
+        Path sameSize = Files.write(sketch.resolve("blink.ino.with_bootloader.standard.hex"), ":01".getBytes(StandardCharsets.US_ASCII));
+        Path git = Files.createDirectories(sketch.resolve(".git"));
+        FileTime before = FileTime.fromMillis(1_700_000_000_000L);
+        for (Path p : new Path[] { ino, oldHex, sameSize }) Files.setLastModifiedTime(p, before);
+
+        FolderSnapshot snapshot = FolderSnapshot.of(sketch.toFile());
+        assertTrue(snapshot.writtenSince().isEmpty());
+
+        // an export overwrites earlier binaries, possibly with ones of the same size, and adds new ones, also in
+        // subfolders (esp32's hooks copy into build/<fqbn>/)
+        Files.write(oldHex, ":0000".getBytes(StandardCharsets.US_ASCII));
+        Files.setLastModifiedTime(oldHex, before);
+        Files.write(sameSize, ":02".getBytes(StandardCharsets.US_ASCII));
+        Files.setLastModifiedTime(sameSize, FileTime.fromMillis(before.toMillis() + 2000));
+        Files.write(sketch.resolve("blink.ino.bin"), new byte[] { 1, 2 });
+        Path fqbnDir = Files.createDirectories(sketch.resolve("build").resolve("esp32.esp32.lolin32-lite"));
+        Files.write(fqbnDir.resolve("blink.ino.merged.bin"), new byte[] { 1 });
+        Files.write(git.resolve("index"), new byte[] { 1 }); // hidden folders aren't looked into
+
+        List<String> written = new ArrayList<>();
+        for (File f : snapshot.writtenSince()) {
+            assertTrue(f.toPath().startsWith(sketch), f.getPath());
+            written.add(sketch.relativize(f.toPath()).toString().replace(File.separatorChar, '/'));
+        }
+        assertEquals(Arrays.asList("blink.ino.bin", "blink.ino.standard.hex", "blink.ino.with_bootloader.standard.hex",
+                "build/esp32.esp32.lolin32-lite/blink.ino.merged.bin"), written);
+
+        assertTrue(FolderSnapshot.of(tmp.resolve("missing").toFile()).writtenSince().isEmpty());
     }
 }

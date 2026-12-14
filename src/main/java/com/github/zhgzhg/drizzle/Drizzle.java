@@ -11,6 +11,7 @@ import cc.arduino.view.NotificationPopup;
 import com.github.gundy.semver4j.SemVer;
 import com.github.gundy.semver4j.model.Version;
 import com.github.zhgzhg.drizzle.remote.ActivityGuard;
+import com.github.zhgzhg.drizzle.remote.FolderSnapshot;
 import com.github.zhgzhg.drizzle.remote.IDERemoteCommandHandler;
 import com.github.zhgzhg.drizzle.remote.RemoteControl;
 import com.github.zhgzhg.drizzle.remote.RemoteException;
@@ -1373,7 +1374,8 @@ public class Drizzle implements Tool {
                     SwingUtilities.invokeAndWait(this::prepareConsoleForApplyingMarkers);
                     return applyMarkers();
                 case RemoteProtocol.CMD_COMPILE:
-                    return compileForRemote("true".equals(args.get(RemoteProtocol.ARG_VERBOSE)));
+                    return compileForRemote("true".equals(args.get(RemoteProtocol.ARG_VERBOSE)),
+                            "true".equals(args.get(RemoteProtocol.ARG_EXPORT)));
                 case RemoteProtocol.CMD_AUTOGEN_MARKERS:
                     return generateMarkersForRemote(!"board".equals(args.get(RemoteProtocol.ARG_MODE)));
                 case RemoteProtocol.CMD_UPLOAD:
@@ -1440,24 +1442,53 @@ public class Drizzle implements Tool {
 
     /**
      * Compiles like the Verify button does, through the sketch controller and thus with the {@code @Preferences} hook.
+     * With {@code export}, like Sketch &gt; Export compiled Binary: the IDE also copies the binaries into the sketch
+     * folder; {@code exported} lists them, and the command fails when there are none.
      */
-    private Map<String, Object> compileForRemote(final boolean verbose) {
+    private Map<String, Object> compileForRemote(final boolean verbose, final boolean export) throws RemoteException {
+        if (export && this.editor.getSketchController().isReadOnly()) {
+            // the IDE refuses too, with "Export canceled, changes must first be saved."
+            throw new RemoteException(RemoteProtocol.ERR_FAILED, "Arduino IDE doesn't export into a read-only sketch"
+                    + " (an example, or files without write permission). Save a copy with File > Save As, then export that.");
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         Optional<EditorStatus> editorStatus = this.uiLocator.editorStatus();
         Runnable reportInUI = () -> { };
 
         SwingUtilities.invokeLater(() -> {
             this.editor.removeAllLineHighlights();
-            editorStatus.ifPresent(es -> es.progress("Compiling sketch (requested remotely)..."));
+            editorStatus.ifPresent(es -> es.progress(export ? "Compiling sketch for export (requested remotely)..."
+                    : "Compiling sketch (requested remotely)..."));
         });
+
+        File sketchFolder = this.editor.getSketch().getFolder();
+        FolderSnapshot beforeExport = export ? FolderSnapshot.of(sketchFolder) : null;
 
         // the compiler takes its verbosity from this preference; SketchController.build() ignores its verbose argument
         String previousVerbose = PreferencesData.get(BUILD_VERBOSE_PREFERENCE);
         PreferencesData.setBoolean(BUILD_VERBOSE_PREFERENCE, verbose);
         try {
-            if (this.editor.getSketchController().build(verbose, false) != null) {
+            if (this.editor.getSketchController().build(verbose, export) != null) {
                 result.put("ok", true);
                 reportInUI = () -> this.editor.statusNotice("Done compiling.");
+
+                if (export) {
+                    List<File> exported = beforeExport.writtenSince();
+                    result.put("exported", exported.stream().map(File::getPath).collect(Collectors.toList()));
+                    if (exported.isEmpty()) {
+                        // the IDE only warns, e.g. "This core does not support exporting sketches"
+                        result.put("ok", false);
+                        result.put("error", Collections.singletonMap("message", "The sketch compiled, but nothing was"
+                                + " exported: the platform of the selected board may not support exporting compiled"
+                                + " binaries; the log tells more"));
+                        reportInUI = () -> this.editor.statusError("Nothing was exported; see the console");
+                    } else {
+                        this.logProxy.cliInfo("Exported into %s, as requested remotely: %s%n", sketchFolder,
+                                exported.stream().map(f -> sketchFolder.toPath().relativize(f.toPath()).toString())
+                                        .collect(Collectors.joining(", ")));
+                    }
+                }
             } else {
                 // the @Preferences hook refused to build; it logged why
                 result.put("ok", false);
